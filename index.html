@@ -210,6 +210,7 @@
     font-size:9.5px; font-weight:800; padding:2px 7px; border-radius:999px; color:var(--ink);
     background:var(--paper-dim); border:1px solid var(--line); font-family:'JetBrains Mono',monospace; white-space:nowrap;
   }
+  .opt-pill.promo-pill{ background:rgba(79,120,100,0.12); border-color:var(--jade); color:var(--jade); }
   .opt-section-label{ font-size:11px; font-weight:800; color:var(--steel); letter-spacing:.04em; }
   .opt-list{ display:flex; flex-direction:column; gap:2px; }
   .opt-item-block{ padding:6px 0; border-bottom:1px dashed var(--line); display:flex; flex-direction:column; gap:5px; }
@@ -351,6 +352,7 @@
   .cmp-table .thumb{ width:32px; height:32px; border-radius:6px; object-fit:cover; display:block; background:var(--paper-dim); }
   .cmp-table .bar-cell{ width:110px; }
   .stamp-mini{ font-size:10px; font-weight:700; border:1px dashed var(--mist); border-radius:999px; padding:2px 7px; color:var(--mist); white-space:nowrap; }
+  .stamp-mini.promo-mini{ border-color:var(--jade); color:var(--jade); }
 
   /* ---------- Selection bar ---------- */
   .selection-bar{
@@ -644,6 +646,15 @@
               <button type="button" data-val="market">🏪 마켓플레이스</button>
             </div>
           </div>
+          <div class="field full" id="promo-field">
+            <label>🎁 로켓그로스 비용 제로 프로모션</label>
+            <div class="seg" id="seg-promo" data-value="none">
+              <button type="button" data-val="none" class="active">미적용</button>
+              <button type="button" data-val="90">첫 90일</button>
+              <button type="button" data-val="270">+270일</button>
+            </div>
+            <span class="hint" id="promo-hint"></span>
+          </div>
           <div class="field" id="rocket-size-field">
             <label>로켓그로스 상품 사이즈 (물류비 자동)</label>
             <select id="f-rocketsize"></select>
@@ -673,10 +684,7 @@
           <div class="field">
             <label>예상 반품율 (%)</label>
             <input type="number" id="f-return" step="0.1" min="0" value="3" />
-          </div>
-          <div class="field">
-            <label>포장비 (₩, 묶음당)</label>
-            <input type="number" id="f-pkg" step="1" min="0" value="500" />
+            <span class="hint" id="return-promo-hint"></span>
           </div>
         </div>
       </div>
@@ -715,7 +723,7 @@
 
   <section class="panel" id="bulk-edit-panel" hidden>
     <h2>선택 항목 일괄 수정 (<span id="bulk-edit-count">0</span>개)</h2>
-    <span class="hint">체크한 항목만 선택한 상품들에 한꺼번에 적용됩니다. 체크하지 않은 항목은 각 상품의 기존 값이 그대로 유지돼요.</span>
+    <span class="hint">상단 "☐ 전체 선택"으로 모든 항목에, 폴더의 "☐ 폴더 전체선택"으로 특정 폴더에만 적용할 수 있어요. 체크한 항목만 한꺼번에 적용되고, 체크하지 않은 항목은 각 상품의 기존 값이 그대로 유지됩니다.</span>
     <div class="form-grid" style="margin-top:14px;">
       <div class="field full">
         <label class="bulk-check-label"><input type="checkbox" id="bulk-coupangcat-chk" /> 쿠팡 카테고리(수수료) 변경</label>
@@ -726,6 +734,14 @@
         <div class="seg" id="bulk-seg-channel" data-value="rocket">
           <button type="button" data-val="rocket" class="active" disabled>🚀 로켓그로스</button>
           <button type="button" data-val="market" disabled>🏪 마켓플레이스</button>
+        </div>
+      </div>
+      <div class="field full">
+        <label class="bulk-check-label"><input type="checkbox" id="bulk-promo-chk" /> 🎁 로켓그로스 비용 제로 프로모션</label>
+        <div class="seg" id="bulk-seg-promo" data-value="none">
+          <button type="button" data-val="none" class="active" disabled>미적용</button>
+          <button type="button" data-val="90" disabled>첫 90일</button>
+          <button type="button" data-val="270" disabled>+270일</button>
         </div>
       </div>
       <div class="field">
@@ -743,10 +759,6 @@
       <div class="field">
         <label class="bulk-check-label"><input type="checkbox" id="bulk-return-chk" /> 예상 반품율 (%)</label>
         <input type="number" id="bulk-return" step="0.1" min="0" value="3" disabled />
-      </div>
-      <div class="field">
-        <label class="bulk-check-label"><input type="checkbox" id="bulk-pkg-chk" /> 포장비 (₩)</label>
-        <input type="number" id="bulk-pkg" step="1" min="0" value="500" disabled />
       </div>
       <div class="form-actions full" style="grid-column:1 / -1;">
         <button type="button" class="btn ghost" id="bulk-edit-cancel-btn">취소</button>
@@ -827,13 +839,8 @@
   const STORE_KEY = 'sourcing-items';
   const hasClaudeStorage = (typeof window.storage !== 'undefined' && window.storage &&
     typeof window.storage.get === 'function' && typeof window.storage.set === 'function');
-  // JSONBin 클라우드 저장소 설정
-  // 주의: 이 HTML 파일 안에 Access Key가 포함되므로 파일을 외부에 공유하지 마세요.
-  const JSONBIN_BIN_ID = '6a4326f8da38895dfe136ac8';
-  const JSONBIN_ACCESS_KEY = '$2a$10$aqh1an156Lvqb9pK495SNewSlysBxXcNdk3aAdB7FNTiGPXFO8c5S';
-  const JSONBIN_API = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
-  const NPOINT_BIN_ID = JSONBIN_BIN_ID; // 기존 코드 호환용
-  const NPOINT_API = JSONBIN_API; // 기존 코드 호환용
+  const NPOINT_BIN_ID = 'db7dc34bc7a0940a25e1';
+  const NPOINT_API = `https://api.npoint.io/${NPOINT_BIN_ID}`;
   let syncTimer = null;
 
   let items = [];
@@ -926,13 +933,13 @@
       coupangCat: it.coupangCat || (it.fee !== undefined ? '직접입력' : (BRAND_TO_COUPANG[it.category] || '생활/주방')),
       feeManual: it.feeManual !== undefined ? it.feeManual : (it.fee || 11),
       channel: it.channel || 'rocket',
+      promo: it.promo || 'none',
       rocketSize: it.rocketSize || '소형 (2kg 이하)',
       rocketFeeManual: it.rocketFeeManual || 2500,
       marketShip: it.marketShip || 0,
       sell: primary.sell,
       ad: it.ad || 0,
       ret: it.ret || 0,
-      pkg: it.pkg !== undefined ? it.pkg : 500,
       memo: it.memo || '',
       options
     };
@@ -974,24 +981,30 @@
     }
     const importExtra = impTotal - buyKrw;
 
+    // 로켓그로스 비용 제로 프로모션: 첫 90일은 물류비(입출고+배송)와 반품비 전액 무료,
+    // 추가 270일(로켓그로스 세이버 자동적용)은 반품비만 계속 무료 (물류비는 정상 부과)
+    const promo = it.channel === 'rocket' ? (it.promo || 'none') : 'none';
+    const promoActive = promo !== 'none';
+
     const feePct = resolveFee(it);
     const commission = (it.sell || 0) * feePct / 100;
-    const logistic = resolveLogistic(it);
+    const baseLogistic = resolveLogistic(it);
+    const logistic = (promo === '90') ? 0 : baseLogistic;
     const adCost = (it.sell || 0) * (it.ad || 0) / 100;
-    const retCost = (it.sell || 0) * (it.ret || 0) / 100 * 0.3;
-    const pkg = it.pkg || 0;
-    const sellTotal = commission + logistic + adCost + retCost + pkg;
+    const retCost = promoActive ? 0 : (it.sell || 0) * (it.ret || 0) / 100 * 0.3;
+    const sellTotal = commission + logistic + adCost + retCost;
 
     const totalCost = impTotal + sellTotal;
     const margin = (it.sell || 0) - totalCost;
     const marginPct = it.sell ? (margin / it.sell * 100) : 0;
 
     return { qty, buyKrw, customs, vatAmt, forwarding, clearance, impTotal, importExtra,
-      feePct, commission, logistic, adCost, retCost, pkg, sellTotal, totalCost, margin, marginPct };
+      feePct, commission, baseLogistic, logistic, adCost, retCost, sellTotal, totalCost, margin, marginPct,
+      promo, promoActive };
   }
 
   function calcOption(it, opt){
-    // 옵션은 위안화 단가·판매가만 다르고, 환율·수입방식·수수료·물류·광고·반품·포장 등은 본품과 동일하다고 가정
+    // 옵션은 위안화 단가·판매가만 다르고, 환율·수입방식·수수료·물류·광고·반품·프로모션 등은 본품과 동일하다고 가정
     return calc({ ...it, cny: opt.cny, sell: opt.sell });
   }
 
@@ -1010,7 +1023,9 @@
   function calcTargetSell(it, targetPct){
     // 광고비·반품비·수수료처럼 판매가에 비례하는 비용 비율을 뺀 "여유 비율"로 고정비를 나눠 목표 마진을 만족하는 판매가를 역산
     const feePct = resolveFee(it);
-    const totalPctCost = feePct + (it.ad || 0) + (it.ret || 0) * 0.3;
+    const promoActive = it.channel === 'rocket' && it.promo && it.promo !== 'none';
+    const effectiveRetPct = promoActive ? 0 : (it.ret || 0) * 0.3;
+    const totalPctCost = feePct + (it.ad || 0) + effectiveRetPct;
     const availablePct = 100 - targetPct - totalPctCost;
     if(availablePct <= 0){
       return { achievable:false, totalPctCost };
@@ -1037,7 +1052,6 @@
       { label:'물류비',   value:c.logistic, color:'#C2703D' },
       { label:'광고비',   value:c.adCost, color:'#86586B' },
       { label:'반품비',   value:c.retCost, color:'#B8453A' },
-      { label:'포장비',   value:c.pkg, color:'#8B95A1' },
       { label:'이익',     value:profit, color:'#4F7864' }
     ];
     return { defs, sp };
@@ -1097,30 +1111,6 @@
     }
   }
 
-  function extractCloudItems(data){
-    // JSONBin v3는 { record: ... } 형태로 반환됩니다.
-    // record가 배열([])이어도, { items: [...] } 객체여도 모두 인식합니다.
-    const record = (data && Object.prototype.hasOwnProperty.call(data, 'record')) ? data.record : data;
-    if(Array.isArray(record)) return record;
-    if(record && Array.isArray(record.items)) return record.items;
-    return [];
-  }
-
-  function makeCloudPayload(payload){
-    return {
-      items: Array.isArray(payload) ? payload : [],
-      updatedAt: new Date().toISOString(),
-      app: 'MORIVA sourcing manifest'
-    };
-  }
-
-  function jsonbinHeaders(){
-    return {
-      'Content-Type': 'application/json',
-      'X-Access-Key': JSONBIN_ACCESS_KEY
-    };
-  }
-
   async function loadItems(){
     if(hasClaudeStorage){
       setSyncStatus('claude');
@@ -1133,18 +1123,14 @@
         return [];
       }
     }
-    // JSONBin에서 우선 불러오기 — 다른 기기/브라우저와 동일한 데이터를 보기 위함
-    if(JSONBIN_BIN_ID && JSONBIN_ACCESS_KEY){
+    // 클라우드(npoint)에서 우선 불러오기 — 다른 기기/브라우저와 동일한 데이터를 보기 위함
+    if(NPOINT_BIN_ID){
       setSyncStatus('syncing');
       try{
-        const res = await fetch(JSONBIN_API + '/latest', {
-          method: 'GET',
-          headers: { 'X-Access-Key': JSONBIN_ACCESS_KEY },
-          cache: 'no-store'
-        });
+        const res = await fetch(NPOINT_API, { cache:'no-store' });
         if(!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        const list = extractCloudItems(data);
+        const list = Array.isArray(data) ? data : [];
         if(list.length === 0){
           // 클라우드가 비어있는 경우, 이 브라우저에 이미 저장된 데이터가 있다면 잃지 않도록 클라우드로 올려준다
           let localList = [];
@@ -1190,22 +1176,27 @@
   }
 
   async function pushToCloud(payload){
-    try{
-      const res = await fetch(JSONBIN_API, {
-        method: 'PUT',
-        headers: jsonbinHeaders(),
-        body: JSON.stringify(makeCloudPayload(payload))
-      });
-      if(res.ok) return { ok:true };
-      let detail = `PUT ${res.status} ${res.statusText || ''}`.trim();
+    // npoint는 POST/PUT 둘 다 시도해서 어느 쪽이 막히는지 확인하고, 실패 사유를 상세히 남긴다
+    const attempts = [
+      { method:'POST' },
+      { method:'PUT' }
+    ];
+    let lastDetail = '';
+    for(const { method } of attempts){
       try{
-        const err = await res.text();
-        if(err) detail += ` — ${err.slice(0, 180)}`;
-      }catch(e){}
-      return { ok:false, detail };
-    }catch(e){
-      return { ok:false, detail:`PUT 네트워크/CORS 차단 (${e.message})` };
+        const res = await fetch(NPOINT_API, {
+          method,
+          headers:{ 'Content-Type':'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if(res.ok) return { ok:true };
+        lastDetail = `${method} ${res.status} ${res.statusText || ''}`.trim();
+      }catch(e){
+        // fetch 자체가 실패하면 보통 CORS 차단이거나 네트워크 문제
+        lastDetail = `${method} 네트워크/CORS 차단 (${e.message})`;
+      }
     }
+    return { ok:false, detail:lastDetail };
   }
 
   async function saveItems(){
@@ -1227,11 +1218,11 @@
       console.error(e);
       showToast('이 브라우저에서는 저장 공간이 부족하거나 차단되어 있습니다.');
     }
-    if(!JSONBIN_BIN_ID || !JSONBIN_ACCESS_KEY){
+    if(!NPOINT_BIN_ID){
       setSyncStatus('local');
       return;
     }
-    // JSONBin에도 반영 — 다른 기기/브라우저에서 동일하게 보이도록
+    // 클라우드(npoint)에도 반영 — 다른 기기/브라우저에서 동일하게 보이도록
     setSyncStatus('syncing');
     clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
@@ -1307,6 +1298,9 @@
   document.querySelectorAll('#seg-channel button').forEach(b => {
     b.addEventListener('click', () => { setSeg($('#seg-channel'), b.dataset.val); refreshAutoFields(); });
   });
+  document.querySelectorAll('#seg-promo button').forEach(b => {
+    b.addEventListener('click', () => { setSeg($('#seg-promo'), b.dataset.val); refreshAutoFields(); });
+  });
   document.querySelectorAll('#seg-importmode button').forEach(b => {
     b.addEventListener('click', () => {
       setSeg($('#seg-importmode'), b.dataset.val);
@@ -1338,16 +1332,36 @@
     $('#rocket-size-field').style.display = channel === 'rocket' ? '' : 'none';
     $('#rocket-fee-manual-field').style.display = (channel === 'rocket' && $('#f-rocketsize').value === '직접입력') ? '' : 'none';
     $('#market-ship-field').style.display = channel === 'market' ? '' : 'none';
+    $('#promo-field').style.display = channel === 'rocket' ? '' : 'none';
+    if(channel !== 'rocket') setSeg($('#seg-promo'), 'none');
   }
   function toggleCoupangManualFee(){
     $('#coupang-fee-manual-field').style.display = ($('#f-coupangcat').value === '직접입력') ? '' : 'none';
+  }
+  function updatePromoHints(){
+    const promo = getSeg($('#seg-promo'));
+    const channel = getSeg($('#seg-channel'));
+    const promoActive = channel === 'rocket' && promo !== 'none';
+    const promoHint = $('#promo-hint');
+    if(promo === '90'){
+      promoHint.textContent = '✅ 첫 90일 — 물류비(입출고·배송) + 반품비 전액 무료';
+    } else if(promo === '270'){
+      promoHint.textContent = '✅ 추가 270일(로켓그로스 세이버) — 반품비만 계속 무료, 물류비는 정상 부과';
+    } else {
+      promoHint.textContent = '';
+    }
+    $('#return-promo-hint').textContent = promoActive ? '→ 프로모션으로 반품비 0원 처리됨' : '';
   }
   function updateReadouts(){
     const draft = readFormItem();
     const fee = resolveFee(draft);
     const logi = resolveLogistic(draft);
+    const c = calc(draft);
     $('#fee-readout').textContent = `→ 적용 수수료 ${fee.toFixed(1)}%`;
-    $('#logistic-readout').textContent = `→ 적용 물류비 ${won(logi)}`;
+    $('#logistic-readout').textContent = c.promo === '90'
+      ? `→ 적용 물류비 ${won(logi)} (프로모션으로 0원 처리됨)`
+      : `→ 적용 물류비 ${won(logi)}`;
+    updatePromoHints();
   }
   function refreshAutoFields(){
     toggleBundleQtyVisibility();
@@ -1426,8 +1440,7 @@
     { chk:'#bulk-rocketsize-chk', field:'#bulk-rocketsize' },
     { chk:'#bulk-marketship-chk', field:'#bulk-marketship' },
     { chk:'#bulk-ad-chk', field:'#bulk-ad' },
-    { chk:'#bulk-return-chk', field:'#bulk-return' },
-    { chk:'#bulk-pkg-chk', field:'#bulk-pkg' }
+    { chk:'#bulk-return-chk', field:'#bulk-return' }
   ];
   BULK_CHECKS.forEach(({chk, field}) => {
     $(chk).addEventListener('change', () => { $(field).disabled = !$(chk).checked; });
@@ -1439,15 +1452,24 @@
   document.querySelectorAll('#bulk-seg-channel button').forEach(b => {
     b.addEventListener('click', () => setSeg($('#bulk-seg-channel'), b.dataset.val));
   });
+  $('#bulk-promo-chk').addEventListener('change', () => {
+    const enabled = $('#bulk-promo-chk').checked;
+    document.querySelectorAll('#bulk-seg-promo button').forEach(b => b.disabled = !enabled);
+  });
+  document.querySelectorAll('#bulk-seg-promo button').forEach(b => {
+    b.addEventListener('click', () => setSeg($('#bulk-seg-promo'), b.dataset.val));
+  });
 
   function openBulkEditPanel(){
-    if(selectedIds.size === 0){ showToast('일괄 수정할 항목을 먼저 선택해주세요.'); return; }
+    if(selectedIds.size === 0){ showToast('일괄 수정할 항목을 먼저 선택해주세요. 상단 "전체 선택" 또는 폴더의 "폴더 전체선택"을 활용해보세요.'); return; }
     $('#bulk-edit-count').textContent = selectedIds.size;
     $('#bulk-coupangcat-chk').checked = false;
     $('#bulk-channel-chk').checked = false;
+    $('#bulk-promo-chk').checked = false;
     BULK_CHECKS.forEach(({chk, field}) => { $(chk).checked = false; $(field).disabled = true; });
     $('#bulk-coupangcat').disabled = true;
     document.querySelectorAll('#bulk-seg-channel button').forEach(b => b.disabled = true);
+    document.querySelectorAll('#bulk-seg-promo button').forEach(b => b.disabled = true);
     comparePanel.hidden = true;
     bulkEditPanel.hidden = false;
     bulkEditPanel.scrollIntoView({ behavior:'smooth', block:'start' });
@@ -1459,33 +1481,33 @@
   $('#bulk-edit-apply-btn').addEventListener('click', () => {
     const applyCoupang = $('#bulk-coupangcat-chk').checked;
     const applyChannel = $('#bulk-channel-chk').checked;
+    const applyPromo = $('#bulk-promo-chk').checked;
     const applyRocketSize = $('#bulk-rocketsize-chk').checked;
     const applyMarketShip = $('#bulk-marketship-chk').checked;
     const applyAd = $('#bulk-ad-chk').checked;
     const applyReturn = $('#bulk-return-chk').checked;
-    const applyPkg = $('#bulk-pkg-chk').checked;
-    if(!applyCoupang && !applyChannel && !applyRocketSize && !applyMarketShip && !applyAd && !applyReturn && !applyPkg){
+    if(!applyCoupang && !applyChannel && !applyPromo && !applyRocketSize && !applyMarketShip && !applyAd && !applyReturn){
       showToast('적용할 항목을 하나 이상 체크해주세요.');
       return;
     }
     const coupangVal = $('#bulk-coupangcat').value;
     const channelVal = getSeg($('#bulk-seg-channel'));
+    const promoVal = getSeg($('#bulk-seg-promo'));
     const rocketSizeVal = $('#bulk-rocketsize').value;
     const marketShipVal = parseFloat($('#bulk-marketship').value) || 0;
     const adVal = parseFloat($('#bulk-ad').value) || 0;
     const returnVal = parseFloat($('#bulk-return').value) || 0;
-    const pkgVal = parseFloat($('#bulk-pkg').value) || 0;
 
     let count = 0;
     items.forEach(it => {
       if(!selectedIds.has(it.id)) return;
       if(applyCoupang) it.coupangCat = coupangVal;
       if(applyChannel) it.channel = channelVal;
+      if(applyPromo) it.promo = (it.channel === 'rocket') ? promoVal : 'none';
       if(applyRocketSize) it.rocketSize = rocketSizeVal;
       if(applyMarketShip) it.marketShip = marketShipVal;
       if(applyAd) it.ad = adVal;
       if(applyReturn) it.ret = returnVal;
-      if(applyPkg) it.pkg = pkgVal;
       count++;
     });
     saveItems();
@@ -1531,7 +1553,7 @@
     flat.sort((a,b) => calc(b.merged).marginPct - calc(a.merged).marginPct);
     const legendDefs = [
       { label:'수입원가', color:'#5B7C99' }, { label:'수수료', color:'#D98E3D' }, { label:'물류비', color:'#C2703D' },
-      { label:'광고비', color:'#86586B' }, { label:'반품비', color:'#B8453A' }, { label:'포장비', color:'#8B95A1' }, { label:'이익', color:'#4F7864' }
+      { label:'광고비', color:'#86586B' }, { label:'반품비', color:'#B8453A' }, { label:'이익', color:'#4F7864' }
     ];
     const legendHtml = `<div class="cost-bar-legend">${legendDefs.map(d =>
       `<span class="cbl-item"><i style="background:${d.color}"></i>${d.label}</span>`
@@ -1874,6 +1896,7 @@
           </label>
           <span class="cat-pill" style="background:${meta.hex}">${meta.icon} ${meta.label}</span>
           ${hasMultiOptions ? `<span class="opt-pill" title="옵션 ${it.options.length}개">🎨 옵션 ${it.options.length}</span>` : ''}
+          ${c.promoActive ? `<span class="opt-pill promo-pill" title="로켓그로스 비용 제로 프로모션">🎁 ${c.promo === '90' ? '첫90일' : '+270일'}</span>` : ''}
           ${isWinner ? '<span class="winner-tag">🏆 이 폴더 최고 마진</span>' : ''}
         </div>
         <div class="img-wrap">
@@ -1906,12 +1929,11 @@
           <div class="row"><span>포워딩·국제배송비</span><span>${won(c.forwarding)}</span></div>
           <div class="row"><span>통관비</span><span>${won(c.clearance)}</span></div>
           `}
-          <div class="grp">🛒 판매·운영비</div>
+          <div class="grp">🛒 판매·운영비${c.promoActive ? ` · 🎁 ${c.promo === '90' ? '첫 90일' : '+270일'} 혜택 적용 중` : ''}</div>
           <div class="row"><span>카테고리 수수료 (${it.coupangCat}, ${c.feePct.toFixed(1)}%)</span><span>${won(c.commission)}</span></div>
-          <div class="row"><span>${it.channel === 'rocket' ? '로켓그로스 물류비' : '마켓플레이스 배송비'}</span><span>${won(c.logistic)}</span></div>
+          <div class="row"><span>${it.channel === 'rocket' ? '로켓그로스 물류비' : '마켓플레이스 배송비'}${c.promo === '90' ? ' (혜택 0원)' : ''}</span><span>${won(c.logistic)}</span></div>
           <div class="row"><span>광고비 (${it.ad}%)</span><span>${won(c.adCost)}</span></div>
-          <div class="row"><span>반품비용 (${it.ret}% × 30%)</span><span>${won(c.retCost)}</span></div>
-          <div class="row"><span>포장비</span><span>${won(c.pkg)}</span></div>
+          <div class="row"><span>반품비용 (${it.ret}% × 30%)${c.promoActive ? ' (혜택 0원)' : ''}</span><span>${won(c.retCost)}</span></div>
           ${costBarLegendHtml(repMerged)}
         </div>` : ''}
         ${optionsBlockHtml(it)}
@@ -1946,7 +1968,6 @@
         <th>물류비</th>
         <th>광고비</th>
         <th>반품비</th>
-        <th>포장비</th>
         <th>판매가</th>
         <th>총비용</th>
         <th>마진</th>
@@ -1973,11 +1994,12 @@
       const nameLabel = hasMultiOptions
         ? `${escapeHtml(it.name)} <span class="rep-opt-tag">· ${escapeHtml(rep.name)} 🏆</span>`
         : escapeHtml(it.name);
+      const promoTag = c.promoActive ? ` <span class="stamp-mini promo-mini">🎁 ${c.promo === '90' ? '첫90일' : '+270일'}</span>` : '';
       const mainRow = `
         <tr class="${rowClasses}">
           <td><input type="checkbox" data-select="${it.id}" ${isSelected ? 'checked' : ''} /></td>
           <td><img class="thumb" data-fallback src="${resolveImageSrc(rep.image || it.image) || FALLBACK_IMG}" alt="" /></td>
-          <td class="name-cell">${isBest ? '🏆 ' : ''}${nameLabel}${it.isBundle ? ` <span class="stamp-mini">×${it.bundleQty}</span>` : ''}</td>
+          <td class="name-cell">${isBest ? '🏆 ' : ''}${nameLabel}${it.isBundle ? ` <span class="stamp-mini">×${it.bundleQty}</span>` : ''}${promoTag}</td>
           ${showFolderCol ? `<td class="name-cell">${escapeHtml(it.folder || '미분류')}</td>` : ''}
           <td><span class="stamp-mini">${it.status}</span></td>
           <td>${hasMultiOptions ? `<span class="opt-pill" title="${escapeHtml(optTitle)}">🎨 ${it.options.length}</span>` : '<span style="color:var(--mist)">-</span>'}</td>
@@ -1987,7 +2009,6 @@
           <td>${won(c.logistic)}</td>
           <td>${won(c.adCost)}</td>
           <td>${won(c.retCost)}</td>
-          <td>${won(c.pkg)}</td>
           <td>${won(rep.sell)}</td>
           <td>${won(c.totalCost)}</td>
           <td style="color:${mColor};font-weight:700;">${won(c.margin)}</td>
@@ -2023,7 +2044,6 @@
               <td>${won(oc.logistic)}</td>
               <td>${won(oc.adCost)}</td>
               <td>${won(oc.retCost)}</td>
-              <td>${won(oc.pkg)}</td>
               <td>${won(o.sell)}</td>
               <td>${won(oc.totalCost)}</td>
               <td style="color:${omColor};font-weight:700;">${won(oc.margin)}</td>
@@ -2098,12 +2118,12 @@
       $('#f-coupangcat').value = it.coupangCat;
       $('#f-fee-manual').value = it.feeManual;
       setSeg($('#seg-channel'), it.channel);
+      setSeg($('#seg-promo'), it.channel === 'rocket' ? (it.promo || 'none') : 'none');
       $('#f-rocketsize').value = it.rocketSize;
       $('#f-rocket-fee-manual').value = it.rocketFeeManual;
       $('#f-marketship').value = it.marketShip;
       $('#f-ad').value = it.ad;
       $('#f-return').value = it.ret;
-      $('#f-pkg').value = it.pkg;
       $('#f-memo').value = it.memo;
       draftOptions = (it.options && it.options.length ? it.options : [{ id: uid(), name:'', cny: it.cny, sell: it.sell, image: it.image }]).map(o => ({ ...o }));
     } else {
@@ -2124,12 +2144,12 @@
       $('#f-coupangcat').value = BRAND_TO_COUPANG.ACTIVE;
       $('#f-fee-manual').value = 11;
       setSeg($('#seg-channel'), 'rocket');
+      setSeg($('#seg-promo'), 'none');
       $('#f-rocketsize').value = '소형 (2kg 이하)';
       $('#f-rocket-fee-manual').value = 2500;
       $('#f-marketship').value = 0;
       $('#f-ad').value = 7;
       $('#f-return').value = 3;
-      $('#f-pkg').value = 500;
       draftOptions = [{ id: uid(), name:'', cny:0, sell:0, image:'' }];
     }
     renderOptionsList();
@@ -2230,13 +2250,13 @@
       coupangCat: $('#f-coupangcat').value,
       feeManual: parseFloat($('#f-fee-manual').value) || 0,
       channel: getSeg($('#seg-channel')),
+      promo: getSeg($('#seg-promo')) || 'none',
       rocketSize: $('#f-rocketsize').value,
       rocketFeeManual: parseFloat($('#f-rocket-fee-manual').value) || 0,
       marketShip: parseFloat($('#f-marketship').value) || 0,
       sell: primary.sell,
       ad: parseFloat($('#f-ad').value) || 0,
       ret: parseFloat($('#f-return').value) || 0,
-      pkg: parseFloat($('#f-pkg').value) || 0,
       memo: $('#f-memo').value.trim(),
       options
     };
@@ -2312,7 +2332,7 @@
     if(items.length === 0){ showToast('내보낼 항목이 없습니다.'); return; }
     const header = ['상품명','폴더','브랜드카테고리','쿠팡카테고리','상태','묶음여부','묶음개수',
       '1688링크','이미지URL','위안단가','환율','수입계산방식','관세율%','부가세포함','포워딩비','통관비','수입원가합계',
-      '판매채널','물류비','수수료%','광고비%','반품율%','포장비','쿠팡판매가','총비용','예상마진','마진율%','옵션수','옵션목록','메모'];
+      '판매채널','프로모션','물류비','수수료%','광고비%','반품율%','쿠팡판매가','총비용','예상마진','마진율%','옵션수','옵션목록','메모'];
     const rows = items.map(it => {
       const rep = repOption(it);
       const c = calc({ ...it, cny: rep.cny, sell: rep.sell });
@@ -2320,13 +2340,14 @@
         const oc = calcOption(it, o);
         return `${o.name}(¥${(o.cny||0).toFixed(2)}→₩${Math.round(o.sell)}, 마진율${oc.marginPct.toFixed(1)}%)`;
       }).join(' | ');
+      const promoLabel = c.promo === '90' ? '첫90일' : c.promo === '270' ? '+270일' : '미적용';
       return [
         it.name, it.folder, (CATEGORIES[it.category]||{}).label || it.category, it.coupangCat, it.status,
         it.isBundle ? '묶음' : '단품', it.isBundle ? it.bundleQty : 1,
         it.link, rep.image || it.image, rep.cny, it.rate,
         it.importMode === 'simple' ? '간편비율(환율포함)' : '실제비용',
         it.duty, it.vatOn ? 'Y' : 'N', it.forwarding, it.clearance, Math.round(c.impTotal),
-        it.channel === 'rocket' ? '로켓그로스' : '마켓플레이스', Math.round(c.logistic), c.feePct.toFixed(1), it.ad, it.ret, it.pkg,
+        it.channel === 'rocket' ? '로켓그로스' : '마켓플레이스', promoLabel, Math.round(c.logistic), c.feePct.toFixed(1), it.ad, it.ret,
         rep.sell, Math.round(c.totalCost), Math.round(c.margin), c.marginPct.toFixed(1),
         (it.options||[]).length, optList, it.memo
       ].map(v => `"${String(v??'').replace(/"/g,'""')}"`).join(',');
